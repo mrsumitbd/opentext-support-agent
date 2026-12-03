@@ -7,14 +7,15 @@ Today the agent answers questions from public support content and is read-only. 
 ```mermaid
 flowchart LR
   U[User<br/>support portal or Teams] -->|signs in| SSO[Single sign-on]
-  U --> APP[Agent service]
+  SSO -->|user token| U
+  U <-->|question / answer + sources| APP[Agent service]
   subgraph OpenText["OpenText environment (trusted)"]
-    APP --> T[Tools]
-    T --> IDX[(Support content index<br/>refreshed on a schedule)]
-    T -->|acts as the user| OSM[Service Management API]
-    APP --> LOG[Logs, metrics, eval sampling]
+    APP <-->|tool call / results| T[Tools]
+    T <-->|query / documents| IDX[(Support content index<br/>refreshed on a schedule)]
+    T <-->|request as the user / tickets, KB| OSM[Service Management API]
+    APP -->|traces, metrics| LOG[Logs, metrics, eval sampling]
   end
-  APP -->|prompt + retrieved text| LLM[Model provider]
+  APP <-->|prompt + retrieved text / tool calls, answer| LLM[Model provider]
 ```
 
 **Components**

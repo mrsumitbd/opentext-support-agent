@@ -41,12 +41,16 @@ Evaluation: `python eval/run_eval.py` (uses the live API and model; writes `eval
 
 ```mermaid
 flowchart LR
-  U[User] --> UI[Streamlit app]
-  UI --> A[Agent loop<br/>gpt-oss-120b on Together AI]
-  A -->|search_support tool| C[OpenText client]
-  C -->|session cookie| API[my.opentext.com<br/>support search API]
-  A --> V[Citation check]
-  V --> UI
+  U[User] -->|question| UI[Streamlit app]
+  UI -->|question| A[Agent loop]
+  A <-->|messages + tool schema / tool call or answer| M[gpt-oss-120b<br/>on Together AI]
+  A -->|search_support text| C[OpenText client]
+  C -->|GET + session cookie| API[my.opentext.com<br/>support search API]
+  API -->|JSON results| C
+  C -->|titles, summaries, URLs| A
+  A -->|answer + retrieved sources| V[Citation check]
+  V -->|answer + numbered sources| UI
+  UI -->|answer| U
 ```
 
 - `src/agent/opentext_client.py`: calls the support search API and returns title, URL, summary, product, document type, source and date.
