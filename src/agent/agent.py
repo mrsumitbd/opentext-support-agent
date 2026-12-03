@@ -61,7 +61,11 @@ def _citation_results(
         index = int(citation) - 1
         if 0 <= index < len(retrieved_sources):
             source = retrieved_sources[index]
-            cited_sources[source["url"]] = {"n": index + 1, **source}
+            cited_sources[source["url"]] = {
+                "n": index + 1,
+                "url": source["url"],
+                "title": source["title"],
+            }
         else:
             unretrieved_citations.append(f"[{citation}]")
 
@@ -72,7 +76,11 @@ def _citation_results(
         )
         if source:
             index = retrieved_sources.index(source)
-            cited_sources[url] = {"n": index + 1, **source}
+            cited_sources[url] = {
+                "n": index + 1,
+                "url": source["url"],
+                "title": source["title"],
+            }
         elif url not in unretrieved_citations:
             unretrieved_citations.append(url)
 
@@ -116,6 +124,14 @@ def answer(question: str) -> dict[str, Any]:
             return {
                 "answer": answer_text,
                 "retrieved_sources": [source["url"] for source in retrieved_sources],
+                "retrieved": [
+                    {
+                        "n": index + 1,
+                        "title": source["title"],
+                        "summary": source["summary"],
+                    }
+                    for index, source in enumerate(retrieved_sources)
+                ],
                 "cited_sources": cited_sources,
                 "unretrieved_citations": unretrieved_citations,
                 "tool_calls": tool_calls,
@@ -146,7 +162,11 @@ def answer(question: str) -> dict[str, Any]:
                     None,
                 )
                 if url and source is None:
-                    source = {"url": url, "title": result.get("title", "")}
+                    source = {
+                        "url": url,
+                        "title": result.get("title", ""),
+                        "summary": result.get("summary", ""),
+                    }
                     retrieved_sources.append(source)
                 citation = (
                     f"[{retrieved_sources.index(source) + 1}]"

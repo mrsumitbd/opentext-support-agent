@@ -73,6 +73,13 @@ def test_answer_defaults_optional_result_count_and_tracks_citations(monkeypatch)
     assert result == {
         "answer": "See the Eclipse plugin guide [1].",
         "retrieved_sources": ["https://support.test/eclipse"],
+        "retrieved": [
+            {
+                "n": 1,
+                "title": "Eclipse plugin guide",
+                "summary": "Details are in the guide.",
+            }
+        ],
         "cited_sources": [
             {
                 "n": 1,
