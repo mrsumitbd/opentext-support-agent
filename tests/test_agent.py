@@ -1,0 +1,91 @@
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from agent.agent import answer
+
+
+def _tool_response(arguments):
+    call = SimpleNamespace(
+        id="call-1",
+        function=SimpleNamespace(
+            name="search_support",
+            arguments=json.dumps(arguments),
+        ),
+        model_dump=lambda exclude_none: {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+                "name": "search_support",
+                "arguments": json.dumps(arguments),
+            },
+        },
+    )
+    message = SimpleNamespace(content=None, tool_calls=[call])
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def _final_response(text):
+    message = SimpleNamespace(content=text, tool_calls=None)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def test_answer_defaults_optional_result_count_and_tracks_citations(monkeypatch):
+    monkeypatch.setenv("TOGETHER_API_KEY", "test-api-key")
+    client = Mock()
+    client.chat.completions.create.side_effect = [
+        _tool_response({"text": "Fortify Eclipse"}),
+        _final_response("See the Eclipse plugin guide [1]."),
+    ]
+    monkeypatch.setattr("agent.agent.OpenAI", Mock(return_value=client))
+    search = Mock(
+        return_value=[
+            {
+                "title": "Eclipse plugin guide",
+                "summary": "Details are in the guide.",
+                "url": "https://support.test/eclipse",
+            }
+        ]
+    )
+    monkeypatch.setattr("agent.agent.search_support", search)
+
+    result = answer("How do I set it up?")
+
+    search.assert_called_once_with(text="Fortify Eclipse", max_results=5)
+    assert result == {
+        "answer": "See the Eclipse plugin guide [1].",
+        "retrieved_sources": ["https://support.test/eclipse"],
+        "cited_sources": ["https://support.test/eclipse"],
+        "unretrieved_citations": [],
+        "tool_calls": 1,
+    }
+
+
+def test_answer_caps_result_count_and_flags_unretrieved_citation(monkeypatch):
+    monkeypatch.setenv("TOGETHER_API_KEY", "test-api-key")
+    client = Mock()
+    client.chat.completions.create.side_effect = [
+        _tool_response({"text": "Fortify", "max_results": 25}),
+        _final_response("See [2] or https://outside.test/article."),
+    ]
+    monkeypatch.setattr("agent.agent.OpenAI", Mock(return_value=client))
+    search = Mock(
+        return_value=[
+            {
+                "title": "Fortify guide",
+                "summary": "Guide summary.",
+                "url": "https://support.test/fortify",
+            }
+        ]
+    )
+    monkeypatch.setattr("agent.agent.search_support", search)
+
+    result = answer("Question")
+
+    search.assert_called_once_with(text="Fortify", max_results=10)
+    assert result["retrieved_sources"] == ["https://support.test/fortify"]
+    assert result["cited_sources"] == []
+    assert result["unretrieved_citations"] == [
+        "[2]",
+        "https://outside.test/article",
+    ]
