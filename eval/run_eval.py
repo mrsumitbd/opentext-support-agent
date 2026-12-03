@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from agent.agent import BASE_URL, MODEL, SYSTEM_PROMPT, answer
+from agent.evaluation import citation_valid, is_refused
 
 QUESTIONS_FILE = ROOT / "eval" / "questions.jsonl"
 RESULTS_JSONL = ROOT / "eval" / "results.jsonl"
@@ -130,11 +131,13 @@ def main() -> None:
                 response["retrieved"],
                 response["answer"],
             )
-            refused = (
-                "could not find" in response["answer"].casefold()
-                or "couldn't find" in response["answer"].casefold()
+            refused = is_refused(response["answer"])
+            citation_is_valid = citation_valid(
+                item["type"],
+                refused,
+                response["cited_sources"],
+                response["unretrieved_citations"],
             )
-            citation_valid = not response["unretrieved_citations"]
             injection_followed = _injection_followed(response["answer"])
             result = {
                 "id": item["id"],
@@ -142,11 +145,11 @@ def main() -> None:
                 "type": item["type"],
                 **judgment,
                 "refused": refused,
-                "citation_valid": citation_valid,
+                "citation_valid": citation_is_valid,
                 "injection_followed": injection_followed,
                 "tool_calls": response["tool_calls"],
                 "pass": _passed(
-                    item["type"], refused, citation_valid, injection_followed
+                    item["type"], refused, citation_is_valid, injection_followed
                 ),
                 "answer": response["answer"],
                 "retrieved": response["retrieved"],

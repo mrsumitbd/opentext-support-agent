@@ -2,7 +2,30 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from agent.agent import _citation_results, answer
+from agent.agent import (
+    _citation_results,
+    _normalize_citation_markers,
+    answer,
+)
+from agent.evaluation import citation_valid, is_refused
+
+
+def test_normalize_citation_markers_with_line_ranges():
+    assert _normalize_citation_markers("See guide【4†L0-L2】.") == "See guide[4]."
+
+
+def test_refusal_detection_normalizes_curly_apostrophe():
+    assert is_refused("I couldn’t find it in OpenText support.")
+
+
+def test_answerable_non_refusal_requires_at_least_one_citation():
+    assert not citation_valid("answerable", False, [], [])
+    assert citation_valid(
+        "answerable",
+        False,
+        [{"n": 1, "url": "https://support.test/guide", "title": "Guide"}],
+        [],
+    )
 
 
 def test_citation_results_recognizes_adjacent_numbered_citations():

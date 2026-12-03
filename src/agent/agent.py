@@ -87,6 +87,10 @@ def _citation_results(
     return sorted(cited_sources.values(), key=lambda item: item["n"]), unretrieved_citations
 
 
+def _normalize_citation_markers(answer_text: str) -> str:
+    return re.sub(r"【(\d+)(?:†[^】]*)?】", r"[\1]", answer_text)
+
+
 def answer(question: str) -> dict[str, Any]:
     load_dotenv()
     api_key = os.getenv("TOGETHER_API_KEY")
@@ -115,8 +119,8 @@ def answer(question: str) -> dict[str, Any]:
         assistant_message = response.choices[0].message
         requested_calls = assistant_message.tool_calls or []
         if not requested_calls:
-            answer_text = re.sub(
-                r"【(\d+)】", r"[\1]", assistant_message.content or ""
+            answer_text = _normalize_citation_markers(
+                assistant_message.content or ""
             )
             cited_sources, unretrieved_citations = _citation_results(
                 answer_text, retrieved_sources
