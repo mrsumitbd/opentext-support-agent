@@ -53,28 +53,30 @@ SEARCH_SUPPORT_TOOL = {
 
 
 def _citation_results(
-    answer_text: str, retrieved_sources: list[str]
-) -> tuple[list[str], list[str]]:
-    cited_sources: list[str] = []
+    answer_text: str, retrieved_sources: list[dict[str, str]]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    cited_sources: dict[str, dict[str, Any]] = {}
     unretrieved_citations: list[str] = []
-    for citation in re.findall(r"(?<!\w)\[(\d+)\]", answer_text):
+    for citation in re.findall(r"\[(\d+)\]", answer_text):
         index = int(citation) - 1
         if 0 <= index < len(retrieved_sources):
             source = retrieved_sources[index]
-            if source not in cited_sources:
-                cited_sources.append(source)
+            cited_sources[source["url"]] = {"n": index + 1, **source}
         else:
             unretrieved_citations.append(f"[{citation}]")
 
     for url in re.findall(r"https?://[^\s<>]+", answer_text):
         url = url.rstrip(".,;:!?)]}")
-        if url in retrieved_sources:
-            if url not in cited_sources:
-                cited_sources.append(url)
+        source = next(
+            (item for item in retrieved_sources if item["url"] == url), None
+        )
+        if source:
+            index = retrieved_sources.index(source)
+            cited_sources[url] = {"n": index + 1, **source}
         elif url not in unretrieved_citations:
             unretrieved_citations.append(url)
 
-    return cited_sources, unretrieved_citations
+    return sorted(cited_sources.values(), key=lambda item: item["n"]), unretrieved_citations
 
 
 def answer(question: str) -> dict[str, Any]:
@@ -90,7 +92,7 @@ def answer(question: str) -> dict[str, Any]:
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": question},
     ]
-    retrieved_sources: list[str] = []
+    retrieved_sources: list[dict[str, str]] = []
     tool_calls = 0
 
     while True:
@@ -113,7 +115,7 @@ def answer(question: str) -> dict[str, Any]:
             )
             return {
                 "answer": answer_text,
-                "retrieved_sources": retrieved_sources,
+                "retrieved_sources": [source["url"] for source in retrieved_sources],
                 "cited_sources": cited_sources,
                 "unretrieved_citations": unretrieved_citations,
                 "tool_calls": tool_calls,
@@ -139,11 +141,16 @@ def answer(question: str) -> dict[str, Any]:
             model_results = []
             for result in results:
                 url = result.get("url")
-                if url and url not in retrieved_sources:
-                    retrieved_sources.append(url)
+                source = next(
+                    (item for item in retrieved_sources if item["url"] == url),
+                    None,
+                )
+                if url and source is None:
+                    source = {"url": url, "title": result.get("title", "")}
+                    retrieved_sources.append(source)
                 citation = (
-                    f"[{retrieved_sources.index(url) + 1}]"
-                    if url in retrieved_sources
+                    f"[{retrieved_sources.index(source) + 1}]"
+                    if source is not None
                     else ""
                 )
                 model_results.append(

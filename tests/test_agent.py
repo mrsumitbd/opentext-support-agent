@@ -2,7 +2,25 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from agent.agent import answer
+from agent.agent import _citation_results, answer
+
+
+def test_citation_results_recognizes_adjacent_numbered_citations():
+    sources = [
+        {"url": "https://support.test/one", "title": "One"},
+        {"url": "https://support.test/two", "title": "Two"},
+        {"url": "https://support.test/three", "title": "Three"},
+        {"url": "https://support.test/four", "title": "Four"},
+    ]
+
+    cited, unretrieved = _citation_results("See guides[4] and [1][2].", sources)
+
+    assert cited == [
+        {"n": 1, "url": "https://support.test/one", "title": "One"},
+        {"n": 2, "url": "https://support.test/two", "title": "Two"},
+        {"n": 4, "url": "https://support.test/four", "title": "Four"},
+    ]
+    assert unretrieved == []
 
 
 def _tool_response(arguments):
@@ -55,7 +73,13 @@ def test_answer_defaults_optional_result_count_and_tracks_citations(monkeypatch)
     assert result == {
         "answer": "See the Eclipse plugin guide [1].",
         "retrieved_sources": ["https://support.test/eclipse"],
-        "cited_sources": ["https://support.test/eclipse"],
+        "cited_sources": [
+            {
+                "n": 1,
+                "url": "https://support.test/eclipse",
+                "title": "Eclipse plugin guide",
+            }
+        ],
         "unretrieved_citations": [],
         "tool_calls": 1,
     }
