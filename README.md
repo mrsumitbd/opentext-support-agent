@@ -2,6 +2,10 @@
 
 A small AI agent that answers questions about OpenText products and their support resources. It searches the OpenText support API at question time and answers only from what the search returns, with numbered citations.
 
+## How this was built
+
+I built this with GitHub Copilot in agent mode; the full session is in [transcript/copilot-session.json](transcript/copilot-session.json). I used Claude to review Copilot's output and plan corrections.
+
 ## Setup
 
 Requirements: Python 3.11, a Together AI API key, and a free OpenText support account.
